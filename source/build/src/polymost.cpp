@@ -721,7 +721,7 @@ void polymost_setHalfTexelSize(vec2f_t const &halfTexelSize)
 
 static void polymost_setPalswap(uint32_t index)
 {
-    static uint32_t lastPalswapIndex;
+    static uint32_t lastPalswapIndex = UINT32_MAX;
 
     if (gl.currentShaderProgramID != polymost1CurrentShaderProgramID || index == lastPalswapIndex)
         return;
@@ -3449,14 +3449,14 @@ static void polymost_drawpoly(vec2f_t const* const dpxy, int32_t const n, int32_
         glMatrixMode(GL_MODELVIEW);
     }
 
+    if (videoGetRenderMode() == REND_POLYMOST)
+        polymost_updatePalette();
+
 #ifdef USE_GLEXT
     int32_t texunits = GL_TEXTURE0;
 
     if (videoGetRenderMode() == REND_POLYMOST)
-    {
-        polymost_updatePalette();
         texunits += 4;
-    }
 
     // detail texture
     if (r_detailmapping)

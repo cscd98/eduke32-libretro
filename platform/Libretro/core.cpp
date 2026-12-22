@@ -318,10 +318,11 @@ void poll_input(void)
     uint32_t const now = timerGetTicks();
     for (unsigned sc = 0; sc < 256; ++sc)
     {
+        bool const held  = s_key_repeat[sc].held;
         bool const event = s_key_repeat[sc].update(down[sc], now);
         if (!down[sc])
             KB_KeyDown[sc] = 0;
-        else if (event)
+        else if (event && !(held && sc == sc_Escape))  // a repeat would close the menu again
             KB_KeyDown[sc] = 1;
     }
 
@@ -438,6 +439,9 @@ static void context_destroy(void)
 // --------------------------------------------------------------------------
 bool               game_initialised  = false;
 static bool        game_initialization_failed = false;
+static bool        shutdown_requested         = false;
+static bool        engine_exited              = false;
+bool               game_quit                  = false;
 static bool        level_needs_enter = true;
 static bool        level_loaded      = false;
 static std::string content_path;
@@ -453,6 +457,15 @@ static void push_audio(int frames)
 
     CustomDrv_PCM_Service(audio_tmp.data(), (int)(samples * sizeof(int16_t)));
     audio_batch_cb(audio_tmp.data(), (unsigned)frames);
+}
+
+struct engine_exit
+{
+};
+
+void libretro_exit(int)
+{
+    throw engine_exit();
 }
 
 // --------------------------------------------------------------------------
@@ -580,6 +593,7 @@ RETRO_API void retro_init(void)
     static const char *fake_argv[] = { "eduke32_libretro", nullptr };
     int                fake_argc   = 1;
 
+    engine_exited = false;
     engineSetupAllocator();
     engineSetupLogging(fake_argc, const_cast<char **>(fake_argv));
     loguru::add_callback("libretro", frontend_engine_log, nullptr, LOG_GAME_MAX);
@@ -625,6 +639,12 @@ RETRO_API void retro_deinit(void)
         S_MusicShutdown();
         engineUnInit();
         game_initialised = false;
+    }
+
+    if (!engine_exited)
+    {
+        _sm_allocator_thread_cache_destroy(g_sm_heap);
+        _sm_allocator_destroy(g_sm_heap);
     }
 }
 
@@ -684,6 +704,10 @@ bool init_game()
             dir = dir.substr(0, slash);
         else
             dir = ".";
+
+        // the settings hold the last game's file
+        clearGrpNamePtr();
+        g_grpNamePtr = dup_filename(grpfile.c_str());
 
         addsearchpath(dir.c_str());
         const char *grpPath = strstr(content_path.c_str(), "://") ? content_path.c_str() : grpfile.c_str();
@@ -959,9 +983,12 @@ RETRO_API bool retro_load_game_special(unsigned, const retro_game_info *, size_t
 RETRO_API void retro_unload_game(void)
 {
     game_initialization_failed = false;
+    game_quit                  = false;
+    shutdown_requested         = false;
     libretro_vr_reset_tracking();
     if (game_initialised)
     {
+        CONFIG_WriteSetup(0);
         S_SoundShutdown();
         S_MusicShutdown();
         engineUnInit();
@@ -975,7 +1002,7 @@ RETRO_API unsigned retro_get_region(void)
     return RETRO_REGION_NTSC;
 }
 
-RETRO_API void retro_run(void)
+static void run_frame(void)
 {
     // Re-apply options whenever the user changes them in the Quick Menu
     bool updated = false;
@@ -1020,6 +1047,14 @@ RETRO_API void retro_run(void)
 
     if (game_initialization_failed)
         return;
+
+    if (game_quit)
+    {
+        if (!shutdown_requested)
+            environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, nullptr);
+        shutdown_requested = true;
+        return;
+    }
 
     if (!game_initialised && !init_game())
     {
@@ -1164,6 +1199,22 @@ RETRO_API void retro_run(void)
     push_audio(clamped);
 }
 
+RETRO_API void retro_run(void)
+{
+    try
+    {
+        run_frame();
+    }
+    catch (engine_exit const &)
+    {
+        // the engine is only partly shut down, don't touch it again
+        game_initialised           = false;
+        game_initialization_failed = true;
+        engine_exited              = true;
+        environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, nullptr);
+    }
+}
+
 // --------------------------------------------------------------------------
 // Misc
 // --------------------------------------------------------------------------
@@ -1197,7 +1248,7 @@ RETRO_API void retro_set_input_state(retro_input_state_t cb)
 // --------------------------------------------------------------------------
 RETRO_API size_t retro_serialize_size(void)
 {
-    return 16 * 1024 * 1024;
+    return 0;
 }
 
 RETRO_API bool retro_serialize(void * /*data*/, size_t /*size*/)
