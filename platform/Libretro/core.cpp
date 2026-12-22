@@ -439,6 +439,7 @@ static void context_destroy(void)
 bool               game_initialised  = false;
 static bool        game_initialization_failed = false;
 static bool        shutdown_requested         = false;
+static bool        engine_exited              = false;
 bool               game_quit                  = false;
 static bool        level_needs_enter = true;
 static bool        level_loaded      = false;
@@ -591,6 +592,7 @@ RETRO_API void retro_init(void)
     static const char *fake_argv[] = { "eduke32_libretro", nullptr };
     int                fake_argc   = 1;
 
+    engine_exited = false;
     engineSetupAllocator();
     engineSetupLogging(fake_argc, const_cast<char **>(fake_argv));
     loguru::add_callback("libretro", frontend_engine_log, nullptr, LOG_GAME_MAX);
@@ -636,6 +638,12 @@ RETRO_API void retro_deinit(void)
         S_MusicShutdown();
         engineUnInit();
         game_initialised = false;
+    }
+
+    if (!engine_exited)
+    {
+        _sm_allocator_thread_cache_destroy(g_sm_heap);
+        _sm_allocator_destroy(g_sm_heap);
     }
 }
 
@@ -1201,6 +1209,7 @@ RETRO_API void retro_run(void)
         // the engine is only partly shut down, don't touch it again
         game_initialised           = false;
         game_initialization_failed = true;
+        engine_exited              = true;
         environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, nullptr);
     }
 }
