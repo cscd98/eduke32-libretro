@@ -318,10 +318,11 @@ void poll_input(void)
     uint32_t const now = timerGetTicks();
     for (unsigned sc = 0; sc < 256; ++sc)
     {
+        bool const held  = s_key_repeat[sc].held;
         bool const event = s_key_repeat[sc].update(down[sc], now);
         if (!down[sc])
             KB_KeyDown[sc] = 0;
-        else if (event)
+        else if (event && !(held && sc == sc_Escape))  // a repeat would close the menu again
             KB_KeyDown[sc] = 1;
     }
 
