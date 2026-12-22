@@ -1197,7 +1197,7 @@ RETRO_API void retro_set_input_state(retro_input_state_t cb)
 // --------------------------------------------------------------------------
 RETRO_API size_t retro_serialize_size(void)
 {
-    return 16 * 1024 * 1024;
+    return 0;
 }
 
 RETRO_API bool retro_serialize(void * /*data*/, size_t /*size*/)
