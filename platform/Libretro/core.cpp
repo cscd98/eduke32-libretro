@@ -979,6 +979,7 @@ RETRO_API void retro_unload_game(void)
     libretro_vr_reset_tracking();
     if (game_initialised)
     {
+        CONFIG_WriteSetup(0);
         S_SoundShutdown();
         S_MusicShutdown();
         engineUnInit();
