@@ -457,6 +457,15 @@ static void push_audio(int frames)
     audio_batch_cb(audio_tmp.data(), (unsigned)frames);
 }
 
+struct engine_exit
+{
+};
+
+void libretro_exit(int)
+{
+    throw engine_exit();
+}
+
 // --------------------------------------------------------------------------
 //  libretro API implementation
 // --------------------------------------------------------------------------
@@ -979,7 +988,7 @@ RETRO_API unsigned retro_get_region(void)
     return RETRO_REGION_NTSC;
 }
 
-RETRO_API void retro_run(void)
+static void run_frame(void)
 {
     // Re-apply options whenever the user changes them in the Quick Menu
     bool updated = false;
@@ -1174,6 +1183,21 @@ RETRO_API void retro_run(void)
         video_cb(libretro_sw_frame, xdim, ydim, libretro_sw_pitch);
 
     push_audio(clamped);
+}
+
+RETRO_API void retro_run(void)
+{
+    try
+    {
+        run_frame();
+    }
+    catch (engine_exit const &)
+    {
+        // the engine is only partly shut down, don't touch it again
+        game_initialised           = false;
+        game_initialization_failed = true;
+        environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, nullptr);
+    }
 }
 
 // --------------------------------------------------------------------------
