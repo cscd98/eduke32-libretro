@@ -696,6 +696,10 @@ bool init_game()
         else
             dir = ".";
 
+        // the settings hold the last game's file
+        clearGrpNamePtr();
+        g_grpNamePtr = dup_filename(grpfile.c_str());
+
         addsearchpath(dir.c_str());
         const char *grpPath = strstr(content_path.c_str(), "://") ? content_path.c_str() : grpfile.c_str();
         if (initgroupfile(grpPath) == -1)
