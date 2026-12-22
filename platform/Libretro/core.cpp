@@ -438,6 +438,8 @@ static void context_destroy(void)
 // --------------------------------------------------------------------------
 bool               game_initialised  = false;
 static bool        game_initialization_failed = false;
+static bool        shutdown_requested         = false;
+bool               game_quit                  = false;
 static bool        level_needs_enter = true;
 static bool        level_loaded      = false;
 static std::string content_path;
@@ -959,6 +961,8 @@ RETRO_API bool retro_load_game_special(unsigned, const retro_game_info *, size_t
 RETRO_API void retro_unload_game(void)
 {
     game_initialization_failed = false;
+    game_quit                  = false;
+    shutdown_requested         = false;
     libretro_vr_reset_tracking();
     if (game_initialised)
     {
@@ -1020,6 +1024,14 @@ RETRO_API void retro_run(void)
 
     if (game_initialization_failed)
         return;
+
+    if (game_quit)
+    {
+        if (!shutdown_requested)
+            environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, nullptr);
+        shutdown_requested = true;
+        return;
+    }
 
     if (!game_initialised && !init_game())
     {
