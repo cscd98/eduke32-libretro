@@ -23,6 +23,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #define game_c_
 
 #ifdef LIBRETRO
+#include "core.h"
 #include "vr.h"
 #endif
 #include "anim.h"
@@ -249,6 +250,12 @@ void G_HandleSpecialKeys(void)
 
 void G_GameQuit(void)
 {
+#ifdef LIBRETRO
+    // G_GameExit() would end the frontend, retro_run() asks it to stop the game
+    game_quit = true;
+    return;
+#endif
+
     if (numplayers < 2)
         G_GameExit();
 

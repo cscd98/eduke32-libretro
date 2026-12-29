@@ -242,7 +242,11 @@ void engineSetupLogging(int &argc, char **argv)
     });
     loguru::Options initopts;
     initopts.verbosity_flag = nullptr;
+#ifdef LIBRETRO
+    initopts.signal_options = loguru::SignalOptions::none();
+#else
     initopts.signal_options.unsafe_signal_handler = false;
+#endif
     loguru::init(argc, argv, initopts);
 }
 

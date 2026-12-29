@@ -64,6 +64,7 @@ ifeq ($(platform), unix)
   CFLAGS   += -fPIC
   CXXFLAGS += -fPIC
   LDFLAGS  += -shared -Wl,--no-undefined
+  LIBRETRO_VERSION_SCRIPT := -Wl,--version-script=$(abspath $(CORE_DIR)/link.T)
   LDLIBS   += -ldl
 
 else ifeq ($(platform), libounce)
@@ -347,7 +348,7 @@ else
 all: $(RARCH_CORE)
 
 $(RARCH_CORE): $(OBJS)
-	$(CXX) $(LDFLAGS) -o $@ $(filter $(OBJS),$^) -lm -pthread $(LDLIBS) $(LIBS)
+	$(CXX) $(LDFLAGS) $(LIBRETRO_VERSION_SCRIPT) -o $@ $(filter $(OBJS),$^) -lm -pthread $(LDLIBS) $(LIBS)
 
 endif
 

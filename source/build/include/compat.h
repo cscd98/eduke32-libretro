@@ -756,6 +756,9 @@ static FORCE_INLINE int32_t Blrintf(const float x)
 #if defined(__ANDROID__) && !defined(LIBRETRO)
 void eduke32_exit_return(int) ATTRIBUTE((noreturn));
 # define exit(x) eduke32_exit_return(x)
+#elif defined(LIBRETRO) && defined(__cplusplus)
+EDUKE32_NORETURN void libretro_exit(int);
+# define exit(x) libretro_exit(x)
 #endif
 
 #ifdef DEBUGGINGAIDS
@@ -1391,8 +1394,10 @@ static FORCE_INLINE void engineCreateAllocator(void)
 
 static FORCE_INLINE void engineDestroyAllocator(void)
 {
+#ifndef LIBRETRO  // libretro_exit() returns to the frontend
     _sm_allocator_thread_cache_destroy(g_sm_heap);
     _sm_allocator_destroy(g_sm_heap);
+#endif
 }
 
 #ifdef BITNESS64

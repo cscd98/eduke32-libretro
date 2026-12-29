@@ -361,6 +361,9 @@ void APIENTRY source(GLuint shader, GLsizei count, const GLchar *const *strings,
         replace(s, "varying ", "out ");
         prefix += "layout(location=0) in vec4 lr_position; layout(location=1) in vec4 lr_uv0; layout(location=2) in vec4 lr_color; layout(location=3) in vec4 "
                   "lr_uv3; layout(location=4) in vec4 lr_uv4;\nuniform mat4 lr_model,lr_mvp,lr_texture[5]; out vec4 lr_texcoord[5]; out float lr_fogcoord;\n";
+
+        // The sky lies behind the far plane, desktop GL uses GL_DEPTH_CLAMP
+        s.insert(s.rfind('}'), "\ngl_Position.z = min(gl_Position.z, gl_Position.w);\n");
     }
     else
     {
